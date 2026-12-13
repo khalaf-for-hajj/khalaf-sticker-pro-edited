@@ -649,8 +649,29 @@
     </div>
   </main>
 
+  <!-- نافذة حفظ الملصق على الجوال -->
+  <div id="saveSheet" style="display:none;position:fixed;inset:0;z-index:70;background:rgba(15,23,42,.65);align-items:flex-end;justify-content:center;padding:12px;">
+    <div style="background:#fff;border-radius:20px;width:100%;max-width:380px;padding:16px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <span style="font-weight:900;font-size:14px;color:#144749;">حفظ الملصق على الجوال</span>
+        <button type="button" id="saveSheetClose" aria-label="إغلاق" style="width:32px;height:32px;border-radius:999px;background:#f1f5f9;font-weight:900;color:#475569;">✕</button>
+      </div>
+      <div id="saveSheetImgBox" class="checkerboard" style="border-radius:14px;padding:8px;margin-bottom:8px;">
+        <img id="saveSheetImg" alt="الملصق" style="width:230px;height:230px;object-fit:contain;margin:0 auto;display:block;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;pointer-events:auto;">
+      </div>
+      <p id="saveSheetName" style="font-size:11px;color:#64748b;margin-bottom:10px;word-break:break-all;"></p>
+      <button type="button" id="saveSheetShare" style="width:100%;padding:12px;border-radius:12px;background:linear-gradient(90deg,#144749,#1E7B85);color:#fff;font-weight:900;font-size:13px;margin-bottom:8px;">
+        <i class="fas fa-share-from-square"></i> حفظ في الصور / إرسال للواتساب
+      </button>
+      <a id="saveSheetDownload" href="#" style="display:block;width:100%;padding:11px;border-radius:12px;background:#f1f5f9;color:#334155;font-weight:800;font-size:13px;text-decoration:none;margin-bottom:8px;">
+        <i class="fas fa-download"></i> تنزيل كملف
+      </a>
+      <p id="saveSheetHint" style="font-size:11px;color:#94a3b8;line-height:1.7;"></p>
+    </div>
+  </div>
+
   <!-- إشعار Toast منبثق -->
-  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900/95 text-white px-5 py-2.5 rounded-full text-xs font-bold shadow-2xl backdrop-blur-md opacity-0 pointer-events-none transition-all duration-300 z-50 flex items-center gap-2">
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900/95 text-white px-5 py-2.5 rounded-full text-xs font-bold shadow-2xl backdrop-blur-md opacity-0 pointer-events-none transition-all duration-300 z-[80] flex items-center gap-2">
     <i class="fas fa-check-circle text-teal-400"></i>
     <span id="toastMsg">تم بنجاح!</span>
   </div>
@@ -1641,10 +1662,29 @@
     }
 
     // تصيير بدقة فائقة 2048×2048 Super-Sampling ثم اختزالها إلى 512×512 المعتمدة لمنع أي تغبيش
+    const FONT_SAMPLE_TEXT = 'ابتثجحخدذرزسشصضطظعغفقكلمنهويءآأؤإئةى الله يعطيك العافية ٠١٢٣٤٥٦٧٨٩ 0123456789';
     const hiresCanvas = document.createElement('canvas');
     hiresCanvas.width = 2048;
     hiresCanvas.height = 2048;
     const hCtx = hiresCanvas.getContext('2d');
+
+    // ===== إيموجي ثابت على كل الأجهزة =====
+    const EMOJI_FONT_PX = 128;
+    const emojiSpriteCache = new Map();
+    function getEmojiSprite(ch) {
+      let spr = emojiSpriteCache.get(ch);
+      if (spr) return spr;
+      const S = Math.round(EMOJI_FONT_PX * 1.5);
+      spr = document.createElement('canvas');
+      spr.width = spr.height = S;
+      const x = spr.getContext('2d');
+      x.font = `${EMOJI_FONT_PX}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      x.textAlign = 'center';
+      x.textBaseline = 'middle';
+      x.fillText(ch, S / 2, S / 2);
+      emojiSpriteCache.set(ch, spr);
+      return spr;
+    }
 
     function renderSticker(targetCanvas = canvas, customText = null) {
       const scaleFactor = 4; // 512 * 4 = 2048
@@ -1804,16 +1844,16 @@
         if (anim.scope !== 'text') applyAnim(hc, (P + feIdx * 0.13) % 1, scaleFactor, 1);
 
         const emojiSz = fe.size * scaleFactor;
-        hc.font = `${emojiSz}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
-        hc.textAlign = 'center';
-        hc.textBaseline = 'middle';
         
         if (!noShadowToggle.checked) {
           hc.shadowColor = 'rgba(0,0,0,0.25)';
           hc.shadowBlur = 12 * scaleFactor;
           hc.shadowOffsetY = 4 * scaleFactor;
         }
-        hc.fillText(fe.char, 0, 0);
+        // رسم الإيموجي كصورة مصغّرة جاهزة بدل خط ضخم (متصفحات الجوال لا ترسم الإيموجي الملوّن بأحجام كبيرة)
+        const spr = getEmojiSprite(fe.char);
+        const k = emojiSz / EMOJI_FONT_PX;
+        hc.drawImage(spr, -spr.width * k / 2, -spr.height * k / 2, spr.width * k, spr.height * k);
 
         if (targetCanvas === canvas && state.activeEmojiId === fe.id) {
           hc.shadowColor = 'transparent';
@@ -1851,7 +1891,7 @@
       const selectedFont = fontFamilySelect.value;
       state.text.font = selectedFont;
       if (document.fonts) {
-        document.fonts.load(buildFontString(parseInt(fontSizeSlider.value, 10), selectedFont)).then(() => {
+        document.fonts.load(buildFontString(parseInt(fontSizeSlider.value, 10), selectedFont), FONT_SAMPLE_TEXT + (textInput.value || '')).then(() => {
           renderSticker();
         }).catch(() => {
           renderSticker();
@@ -2091,65 +2131,139 @@
       }, 2500);
     }
 
-    // تنزيل بصيغة PNG شفافة 512x512
-    downloadBtn.addEventListener('click', () => {
+    // ===== أدوات الحفظ المتوافقة مع الجوال =====
+    const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+                      (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+
+    function dataUrlToBlob(url) {
+      const comma = url.indexOf(',');
+      const mime = (url.slice(0, comma).match(/:(.*?);/) || [, 'image/png'])[1];
+      const bin = atob(url.slice(comma + 1));
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return new Blob([arr], { type: mime });
+    }
+
+    function stickerFileBase() {
+      const safeTitle = (textInput.value.trim() || 'ملصق_الخلف').replace(/[/\\?%*:|"<>]/g, '-').slice(0, 30);
+      return `ملصق_الخلف_${safeTitle}`;
+    }
+
+    // رسم نسخة نظيفة (بدون إطار التحديد) وأخذ صورتها
+    function snapshotCanvas(mime, quality) {
       const prevActive = state.activeEmojiId;
       state.activeEmojiId = null;
       animPhase = 0;
       renderSticker();
-
-      const link = document.createElement('a');
-      const safeTitle = (textInput.value.trim() || 'ملصق_الخلف').replace(/[/\\?%*:|"<>]/g, '-').slice(0, 30);
-      link.download = `ملصق_الخلف_${safeTitle}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-
+      const url = canvas.toDataURL(mime, quality);
       state.activeEmojiId = prevActive;
       renderSticker();
-      showToast('تم تنزيل الملصق بدقة فائقة (512×512 PNG مفرغ)');
+      return url;
+    }
+
+    function desktopDownload(blob, name) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
+
+    // نافذة الحفظ على الجوال: مشاركة/حفظ في الصور، تنزيل كملف، أو الضغط المطوّل على الصورة
+    const saveSheet = document.getElementById('saveSheet');
+    const saveSheetImg = document.getElementById('saveSheetImg');
+    const saveSheetImgBox = document.getElementById('saveSheetImgBox');
+    const saveSheetName = document.getElementById('saveSheetName');
+    const saveSheetShare = document.getElementById('saveSheetShare');
+    const saveSheetDownload = document.getElementById('saveSheetDownload');
+    const saveSheetHint = document.getElementById('saveSheetHint');
+    let saveSheetUrl = null;
+
+    function closeSaveSheet() {
+      saveSheet.style.display = 'none';
+      if (saveSheetUrl) { URL.revokeObjectURL(saveSheetUrl); saveSheetUrl = null; }
+    }
+    document.getElementById('saveSheetClose').addEventListener('click', closeSaveSheet);
+    saveSheet.addEventListener('click', (e) => { if (e.target === saveSheet) closeSaveSheet(); });
+
+    function openSaveSheet(blob, name, previewDataUrl) {
+      if (saveSheetUrl) URL.revokeObjectURL(saveSheetUrl);
+      saveSheetUrl = URL.createObjectURL(blob);
+      const file = new File([blob], name, { type: blob.type });
+
+      saveSheetName.textContent = name;
+      if (previewDataUrl) {
+        saveSheetImg.src = previewDataUrl;
+        saveSheetImgBox.style.display = '';
+        saveSheetHint.textContent = 'إذا ما اشتغل الزر: اضغط مطوّلاً على الصورة واختر «حفظ في الصور» أو «تنزيل الصورة».';
+      } else {
+        saveSheetImgBox.style.display = 'none';
+        saveSheetHint.textContent = 'بعد التنزيل تجد الملف في تطبيق «الملفات» (آيفون) أو مجلد «التنزيلات» (أندرويد).';
+      }
+
+      const canShareFile = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
+      saveSheetShare.style.display = canShareFile ? '' : 'none';
+      saveSheetShare.onclick = async () => {
+        try {
+          await navigator.share({ files: [file], title: name });
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          saveSheetDownload.click();
+        }
+      };
+
+      saveSheetDownload.href = saveSheetUrl;
+      saveSheetDownload.download = name;
+      saveSheet.style.display = 'flex';
+    }
+
+    function deliverFile(blob, name, previewDataUrl) {
+      if (IS_MOBILE) openSaveSheet(blob, name, previewDataUrl);
+      else desktopDownload(blob, name);
+    }
+
+    // تنزيل بصيغة PNG شفافة 512x512
+    downloadBtn.addEventListener('click', async () => {
+      await ensureFontsReady();
+      const url = snapshotCanvas('image/png');
+      deliverFile(dataUrlToBlob(url), `${stickerFileBase()}.png`, url);
+      if (!IS_MOBILE) showToast('تم تنزيل الملصق بدقة فائقة (512×512 PNG مفرغ)');
     });
 
     // تنزيل بصيغة WebP للواتساب
-    downloadWebpBtn.addEventListener('click', () => {
-      const prevActive = state.activeEmojiId;
-      state.activeEmojiId = null;
-      animPhase = 0;
-      renderSticker();
-
-      const link = document.createElement('a');
-      const safeTitle = (textInput.value.trim() || 'ملصق_الخلف').replace(/[/\\?%*:|"<>]/g, '-').slice(0, 30);
-      link.download = `ملصق_الخلف_${safeTitle}.webp`;
-      link.href = canvas.toDataURL('image/webp', 0.98);
-      link.click();
-
-      state.activeEmojiId = prevActive;
-      renderSticker();
-      showToast('تم تنزيل الملصق بصيغة WebP لواتساب');
+    downloadWebpBtn.addEventListener('click', async () => {
+      await ensureFontsReady();
+      let url = snapshotCanvas('image/webp', 0.98);
+      let ext = 'webp';
+      if (!url.startsWith('data:image/webp')) {
+        // متصفح سفاري (آيفون/آيباد) لا يصدّر WebP، فنحفظ PNG شفاف بدل ملف WebP مزيّف
+        url = snapshotCanvas('image/png');
+        ext = 'png';
+        showToast('جهازك لا يدعم WebP، تم تجهيز الملصق PNG شفاف');
+      } else if (!IS_MOBILE) {
+        showToast('تم تنزيل الملصق بصيغة WebP لواتساب');
+      }
+      deliverFile(dataUrlToBlob(url), `${stickerFileBase()}.${ext}`, url);
     });
 
-    // نسخ الصورة للحافظة
+    // نسخ الصورة للحافظة (يتم تجهيز الصورة فوراً داخل نفس اللمسة حتى يقبلها سفاري)
     copyImageBtn.addEventListener('click', () => {
-      const prevActive = state.activeEmojiId;
-      state.activeEmojiId = null;
-      animPhase = 0;
-      renderSticker();
-
-      canvas.toBlob(blob => {
-        state.activeEmojiId = prevActive;
-        renderSticker();
-
-        if (blob && navigator.clipboard && window.ClipboardItem) {
-          navigator.clipboard.write([
-            new ClipboardItem({ 'image/png': blob })
-          ]).then(() => {
-            showToast('تم نسخ الملصق للحافظة بنجاح!');
-          }).catch(() => {
-            showToast('استخدم زر التحميل لحفظ الصورة');
-          });
-        } else {
-          showToast('المتصفح لا يدعم النسخ المباشر، يرجى التحميل كصورة');
-        }
-      });
+      const url = snapshotCanvas('image/png');
+      const blob = dataUrlToBlob(url);
+      const fallback = () => {
+        if (IS_MOBILE) openSaveSheet(blob, `${stickerFileBase()}.png`, url);
+        else showToast('استخدم زر التحميل لحفظ الصورة');
+      };
+      if (navigator.clipboard && window.ClipboardItem) {
+        navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+          .then(() => showToast('تم نسخ الملصق للحافظة بنجاح!'))
+          .catch(fallback);
+      } else {
+        fallback();
+      }
     });
 
     // تصدير حزمة العبارات الـ 17 في ملف مضغوط ZIP
@@ -2159,6 +2273,7 @@
       batchDownloadBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> جاري تصدير ${PRESET_PHRASES.length} ملصق بدقة 4K...`;
 
       try {
+        await ensureFontsReady();
         const zip = new JSZip();
         const tempCanvas = document.createElement('canvas');
         tempCanvas.width = 512;
@@ -2182,8 +2297,8 @@
         renderSticker();
 
         const zipBlob = await zip.generateAsync({ type: 'blob' });
-        saveAs(zipBlob, 'ملصقات_حملة_الخلف_الكاملة_فوتوشوب_HD.zip');
-        showToast('تم تحميل حزمة الملصقات الكاملة بنجاح!');
+        deliverFile(zipBlob, 'ملصقات_حملة_الخلف_الكاملة_فوتوشوب_HD.zip', null);
+        if (!IS_MOBILE) showToast('تم تحميل حزمة الملصقات الكاملة بنجاح!');
       } catch (err) {
         console.error(err);
         showToast('حدث خطأ أثناء تصدير ملف ZIP');
@@ -2192,6 +2307,35 @@
         batchDownloadBtn.innerHTML = originalHtml;
       }
     });
+
+    // ===== ضمان تحميل الخطوط العربية قبل الرسم والتصدير =====
+    function fontLoadPromise(fontStr, text) {
+      if (!document.fonts || !document.fonts.load) return Promise.resolve();
+      return document.fonts.load(fontStr, text).catch(() => {});
+    }
+    function withTimeout(p, ms) {
+      return Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+    }
+    function ensureFontsReady() {
+      const t = FONT_SAMPLE_TEXT + (textInput.value || '');
+      const f = fontFamilySelect.value;
+      return withTimeout(Promise.all([
+        fontLoadPromise(buildFontString(40, f), t),
+        fontLoadPromise("900 40px 'Cairo'", t),
+        fontLoadPromise("700 40px 'Cairo'", t)
+      ]), 3000);
+    }
+    function preloadAllFonts() {
+      const t = FONT_SAMPLE_TEXT + (textInput.value || '');
+      const jobs = [];
+      Array.from(fontFamilySelect.options).forEach(o => {
+        ['400', '700', '900'].forEach(w => {
+          const fam = o.value === 'El Messiri SemiBold' ? 'El Messiri' : o.value;
+          jobs.push(fontLoadPromise(`${w} 40px '${fam}'`, t));
+        });
+      });
+      return withTimeout(Promise.all(jobs), 6000);
+    }
 
     // تحميل وتهيئة التطبيق عند البداية
     window.addEventListener('load', () => {
@@ -2210,6 +2354,8 @@
           renderSticker();
         });
       }
+      // تحميل الحروف العربية لكل الخطوط مسبقاً (الجوال لا يملك خطوط الكمبيوتر المثبتة)
+      preloadAllFonts().then(() => renderSticker());
     });
   </script>
 </body>
